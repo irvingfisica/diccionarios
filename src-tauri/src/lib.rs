@@ -627,6 +627,11 @@ fn castear_columna(df: DataFrame, columna: &str, tipo: TipoColumna) -> DataFrame
                 Err(_) => return df,
             };
 
+            // Sin valores en la muestra no hay de dónde inferir el tipo; se queda como texto.
+            if columna_actual.null_count() == df.height() {
+                return df;
+            }
+
             if tiene_ceros_iniciales(columna_actual) {
                 return df;
             }
@@ -791,4 +796,23 @@ async fn conectar_repo(host: &str, usuario: &str) -> Result<RepoConexion, String
     let conexion = RepoConexion {ssh,sftp};
 
     Ok(conexion)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn columna_vacia_queda_como_texto() {
+        let df = df!(
+            "id" => [Some("1"), Some("2")],
+            "vacia" => [None::<&str>, None],
+        ).unwrap();
+
+        let df = castear_frame(df, TipoColumna::Fecha);
+        let df = castear_frame(df, TipoColumna::Numero);
+
+        assert_eq!(df.column("id").unwrap().dtype(), &DataType::Int64);
+        assert_eq!(df.column("vacia").unwrap().dtype(), &DataType::String);
+    }
 }
